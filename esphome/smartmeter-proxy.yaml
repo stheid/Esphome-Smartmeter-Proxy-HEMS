@@ -1,0 +1,86 @@
+esphome:
+  name: smartmeter-proxy
+  friendly_name: smartmeter-proxy
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: "Su5dAaRdnTsFFspUb1e/0ohw2exm5h2INmUjcXKfllo="
+
+ota:
+  - platform: esphome
+    password: 
+
+wifi:
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Smartmeter-Proxy"
+    password: "k7t8g2a1VRuL"
+
+captive_portal:
+web_server:
+  local: True
+    
+
+uart:
+  - id: max485client
+    tx_pin: GPIO1
+    rx_pin: GPIO3
+    baud_rate: 9600
+    stop_bits: 1
+  - id: max485srv
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: 9600
+    stop_bits: 1
+
+modbus:
+  - id: modbus_client
+    flow_control_pin: GPIO4
+    uart_id: max485client
+  - id: modbus_server
+    flow_control_pin: GPIO21
+    uart_id: max485srv
+    role: server
+
+modbus_controller:
+  - id: modbus_client_ctl
+    modbus_id: modbus_client
+    address: 4
+  - modbus_id: modbus_server
+    address: 4
+    server_registers:
+    - address: 0x2
+      value_type: U_DWORD
+      read_lambda: |-
+        return 6;
+
+
+#        return (int)id(test_value).state;
+
+number:
+  - platform: template
+    id: test_value
+    name: "Input Value"
+    optimistic: True
+    min_value: 0
+    max_value: 255
+    step: 1
+  
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: modbus_client_ctl
+    id: value
+    state_class: measurement
+    address: 2
+    register_type: holding
+    value_type: U_WORD
